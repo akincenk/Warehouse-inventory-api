@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.api.csv_export import CSVResponse, csv_attachment
 from app.db.session import get_db
 from app.models.inventory import Inventory
 from app.models.sku import SKU
@@ -18,6 +19,26 @@ def _check_supplier(db: Session, supplier_id: int | None) -> None:
 @router.get("", response_model=list[InventoryOut])
 def list_inventory(db: Session = Depends(get_db)):
     return db.query(Inventory).order_by(Inventory.id).all()
+
+
+@router.get("/export.csv", response_class=CSVResponse)
+def export_inventory(db: Session = Depends(get_db)) -> CSVResponse:
+    rows = (
+        db.query(
+            Inventory.id, Inventory.sku_id, SKU.code, SKU.name, Inventory.supplier_id, Supplier.name,
+            Inventory.on_hand, Inventory.reorder_point, Inventory.reorder_qty,
+        )
+        .join(Inventory.sku)
+        .outerjoin(Inventory.supplier)
+        .order_by(Inventory.id)
+        .all()
+    )
+    return csv_attachment(
+        "inventory.csv",
+        ("id", "sku_id", "sku_code", "sku_name", "supplier_id", "supplier_name", "on_hand", "reorder_point", "reorder_qty"),
+        rows,
+    )
+
 
 @router.post("", response_model=InventoryOut, status_code=201)
 def create_row(payload: InventoryCreate, db: Session = Depends(get_db)):
