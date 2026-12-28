@@ -94,9 +94,11 @@ All resource routes are under `/api/v1` and require the `X-API-Key` header (`401
 | GET, POST | `/suppliers` | `409` on duplicate `name` |
 | PUT, DELETE | `/suppliers/{id}` | |
 | GET, POST | `/inventory` | `400` if `sku_id` / `supplier_id` does not exist |
+| GET | `/inventory/export.csv` | Download current inventory rows as CSV |
 | PUT, DELETE | `/inventory/{id}` | |
 | GET | `/inventory/alerts/low-stock` | rows with `on_hand <= reorder_point` |
 | GET, POST | `/purchase-orders` | `status` is `created`, `sent` or `received` |
+| GET | `/purchase-orders/export.csv` | Download current purchase orders as CSV |
 | PUT, DELETE | `/purchase-orders/{id}` | |
 
 ```bash
@@ -105,6 +107,17 @@ curl -X POST localhost:8000/api/v1/skus -H "$H" -H 'content-type: application/js
 curl -X POST localhost:8000/api/v1/inventory -H "$H" -H 'content-type: application/json' -d '{"sku_id":1,"on_hand":4,"reorder_point":10}'
 curl -H "$H" localhost:8000/api/v1/inventory/alerts/low-stock
 ```
+
+### CSV downloads
+
+Both exports require the same `X-API-Key` as JSON lists and return a UTF-8 CSV attachment ordered by row ID.
+The files include SKU IDs, codes and names. Inventory includes on-hand stock, reorder values and any supplier.
+Purchase orders include the ordered quantity and status. Missing suppliers are blank. An empty list exports the headers.
+
+To preserve codes like `0007` in Excel, import with **Data → From Text/CSV** and set `sku_code` to **Text**
+before loading, with automatic type detection disabled for that column. Opening a CSV directly can convert codes to numbers.
+Text that could begin a spreadsheet formula, starts with a tab or line break, or already starts with an apostrophe receives
+a leading apostrophe. Programmatic readers can recover those text fields by removing one leading apostrophe after parsing CSV.
 
 ## Tests
 
@@ -116,6 +129,12 @@ Tests use `DATABASE_URL` if set; otherwise they fall back to a local SQLite file
 treats warnings as errors. CI runs the tests against PostgreSQL 16 on Python 3.11 and 3.12 after `alembic upgrade head`,
 and runs `alembic check` to fail if the models and migrations drift apart. It also lints with ruff, audits
 dependencies with `pip-audit`, and builds the Docker image. Dependabot proposes weekly pip and Actions updates.
+
+History: on 2026-12-06 `opentelemetry-api` 1.46 (pulled in by fastapi) started warning at import time. Because pytest
+treats warnings as errors, conftest stopped loading on fresh installs and 0 tests ran, so every Dependabot PR went red
+while `main` still showed its last green run. On 2026-12-18 fastapi moved from 0.165.0 to 0.165.2, which uses the new
+`opentelemetry.logs` module: 30 of 30 tests pass again. `tests/test_imports.py` imports the app with
+`-W error::DeprecationWarning` so an import-time deprecation shows up as one named failing test.
 
 ## Design decisions
 

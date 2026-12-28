@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.api.csv_export import CSVResponse, csv_attachment
 from app.db.session import get_db
 from app.models.purchase_order import PurchaseOrder
 from app.models.sku import SKU
@@ -11,6 +12,18 @@ router = APIRouter()
 @router.get("", response_model=list[POOut])
 def list_pos(db: Session = Depends(get_db)):
     return db.query(PurchaseOrder).order_by(PurchaseOrder.id).all()
+
+
+@router.get("/export.csv", response_class=CSVResponse)
+def export_purchase_orders(db: Session = Depends(get_db)) -> CSVResponse:
+    rows = (
+        db.query(PurchaseOrder.id, PurchaseOrder.sku_id, SKU.code, SKU.name, PurchaseOrder.qty, PurchaseOrder.status)
+        .join(SKU, SKU.id == PurchaseOrder.sku_id)
+        .order_by(PurchaseOrder.id)
+        .all()
+    )
+    return csv_attachment("purchase-orders.csv", ("id", "sku_id", "sku_code", "sku_name", "qty", "status"), rows)
+
 
 @router.post("", response_model=POOut, status_code=201)
 def create_po(payload: POCreate, db: Session = Depends(get_db)):
