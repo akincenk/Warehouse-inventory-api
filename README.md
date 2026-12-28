@@ -117,6 +117,12 @@ treats warnings as errors. CI runs the tests against PostgreSQL 16 on Python 3.1
 and runs `alembic check` to fail if the models and migrations drift apart. It also lints with ruff, audits
 dependencies with `pip-audit`, and builds the Docker image. Dependabot proposes weekly pip and Actions updates.
 
+History: on 2026-12-06 `opentelemetry-api` 1.46 (pulled in by fastapi) started warning at import time. Because pytest
+treats warnings as errors, conftest stopped loading on fresh installs and 0 tests ran, so every Dependabot PR went red
+while `main` still showed its last green run. On 2026-12-18 fastapi moved from 0.165.0 to 0.165.2, which uses the new
+`opentelemetry.logs` module: 30 of 30 tests pass again. `tests/test_imports.py` imports the app with
+`-W error::DeprecationWarning` so an import-time deprecation shows up as one named failing test.
+
 ## Design decisions
 
 - **Synchronous SQLAlchemy with plain `def` handlers.** FastAPI runs them in its threadpool, so blocking DB calls do
