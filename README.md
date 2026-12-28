@@ -56,6 +56,9 @@ open http://localhost:8000/docs    # interactive OpenAPI docs
 docker compose down -v             # stop and delete the database volume
 ```
 
+The image has a container health check on `/health`, visible in `docker ps`. It confirms that the HTTP server answers,
+not that the database is reachable.
+
 Database credentials default to dev-only `postgres/postgres`; override them with `POSTGRES_USER`, `POSTGRES_PASSWORD`
 and `POSTGRES_DB` in `.env`. Postgres is not published to the host; only the `api` container can reach it.
 
